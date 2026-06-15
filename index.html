@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>时光温室 · 会生长的自习室</title>
+  <style>
+    :root{
+      --blue-950:#102a43;
+      --blue-900:#163b5c;
+      --blue-700:#2f6f9f;
+      --blue-500:#62a9dc;
+      --blue-300:#bce4ff;
+      --blue-150:#e8f7ff;
+      --paper:#fbfdff;
+      --glass:rgba(255,255,255,.62);
+      --glass-strong:rgba(255,255,255,.78);
+      --line:rgba(99,159,205,.24);
+      --shadow:0 24px 70px rgba(54,116,166,.18);
+      --shadow-soft:0 14px 40px rgba(54,116,166,.12);
+      --radius-xl:32px;
+      --radius-lg:24px;
+      --radius-md:16px;
+      --ease:cubic-bezier(.2,.8,.2,1);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0}
+    body{
+      font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+      color:var(--blue-950);
+      overflow:hidden;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(203,237,255,.85), transparent 32%),
+        radial-gradient(circle at 88% 12%, rgba(229,246,255,.78), transparent 30%),
+        linear-gradient(135deg,#eefaff 0%,#f9fdff 42%,#e6f6ff 100%);
+    }
+
+    button,input{font:inherit}
+    button{border:0;cursor:pointer;color:inherit}
+    button:disabled{cursor:not-allowed;opacity:.48}
+
+    .app{
+      position:relative;
+      min-height:100vh;
+      isolation:isolate;
+      overflow:hidden;
+    }
+
+    #mainCanvas{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      z-index:-3;
+    }
+
+    .atmosphere{
+      position:absolute;
+      inset:-20%;
+      z-index:-2;
+      background:
+        radial-gradient(circle at 18% 28%, rgba(255,255,255,.80), transparent 16%),
+        radial-gradient(circle at 76% 28%, rgba(189,228,255,.50), transparent 20%),
+        radial-gradient(circle at 50% 80%, rgba(255,255,255,.70), transparent 28%);
+      filter:blur(8px);
+      opacity:.95;
+      pointer-events:none;
+      transition:background 700ms var(--ease), opacity 700ms var(--ease);
+    }
+
+    .app[data-scene="stars"] .atmosphere{
+      background:
+        radial-gradient(circle at 24% 20%, rgba(166,210,255,.42), transparent 18%),
+        radial-gradient(circle at 70% 18%, rgba(198,220,255,.34), transparent 22%),
+        linear-gradient(180deg,rgba(17,46,83,.42),rgba(230,246,255,.04));
+      opacity:.85;
+    }
+    .app[data-scene="frost"] .atmosphere{
+      background:
+        radial-gradient(circle at 20% 24%, rgba(255,255,255,.82), transparent 18%),
+        radial-gradient(circle at 78% 28%, rgba(206,236,255,.70), transparent 24%),
+        linear-gradient(180deg,rgba(231,248,255,.85),rgba(255,255,255,.08));
+    }
+    .app[data-scene="neon"] .atmosphere{
+      background:
+        radial-gradient(circle at 18% 20%, rgba(71,157,216,.30), transparent 18%),
+        radial-gradient(circle at 78% 24%, rgba(164,221,255,.34), transparent 22%),
+        linear-gradient(180deg,rgba(28,72,116,.38),rgba(235,249,255,.08));
+      opacity:.88;
+    }
+
+    .topbar{
+      position:absolute;
+      left:28px;
+      right:28px;
+      top:22px;
+      z-index:20;
+      display:flex;
+      align-items:center;
+      gap:18px;
+      min-height:70px;
+      padding:12px 14px 12px 18px;
+      border:1px solid var(--line);
+      border-radius:26px;
+      background:rgba(255,255,255,.54);
+      box-shadow:var(--shadow-soft);
+      backdrop-filter:blur(22px) saturate(155%);
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-width:220px;
+      color:inherit;
+      text-decoration:none;
+      white-space:nowrap;
+    }
+    .brand-dot{
+      width:18px;height:18px;border-radius:999px;
+      background:linear-gradient(135deg,#7bc6ff,#e9f8ff 54%,#ffffff);
+      box-shadow:0 0 0 8px rgba(128,197,245,.16), 0 0 28px rgba(93,174,230,.58);
+    }
+    .brand-title{font-weight:800;letter-spacing:.04em;font-size:18px}
+    .brand-en{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#6288a5;margin-left:2px}
+
+    .scene-tabs{
+      flex:1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+      min-width:0;
+    }
+    .scene-tabs button,
+    .dock-chips button,
+    .icon-pill,
+    .text-pill{
+      border:1px solid rgba(91,151,198,.20);
+      background:rgba(255,255,255,.58);
+      border-radius:999px;
+      transition:transform 180ms var(--ease), background 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
+    }
+    .scene-tabs button{
+      padding:10px 14px;
+      color:#4d7594;
+      font-size:14px;
+      white-space:nowrap;
+    }
+    .scene-tabs button:hover:not(:disabled),
+    .dock-chips button:hover:not(:disabled),
+    .text-pill:hover:not(:disabled),
+    .icon-pill:hover:not(:disabled){
+      transform:translateY(-1px);
+      background:rgba(255,255,255,.86);
+      box-shadow:0 12px 28px rgba(75,142,195,.14);
+    }
+    .scene-tabs button.is-selected,
+    .dock-chips button.is-selected{
+      color:#12395a;
+      border-color:rgba(78,151,207,.44);
+      background:linear-gradient(135deg,rgba(221,244,255,.98),rgba(255,255,255,.86));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 12px 34px rgba(95,170,225,.18);
+    }
+    .scene-tabs.is-locked{
+      position:relative;
+    }
+    .scene-tabs.is-locked::after{
+      content:"成长场景已锁定";
+      position:absolute;
+      bottom:-22px;
+      left:50%;
+      transform:translateX(-50%);
+      padding:4px 10px;
+      border-radius:999px;
+      background:rgba(24,67,105,.70);
+      color:white;
+      font-size:11px;
+      letter-spacing:.08em;
+      white-space:nowrap;
+    }
+
+    .top-actions{display:flex;align-items:center;gap:8px;white-space:nowrap}
+    .icon-pill{width:40px;height:40px;color:#5d83a0;background:rgba(255,255,255,.50)}
+    .text-pill{height:40px;padding:0 16px;color:#2f668e;font-weight:700;background:rgba(255,255,255,.56)}
+
+    .chat-fab{
+      position:absolute;
+      right:34px;
+      bottom:160px;
+      z-index:24;
+      width:58px;
+      height:58px;
+      border-radius:22px;
+      color:#2e7db8;
+      font-size:23px;
+      background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(218,242,255,.84));
+      box-shadow:0 20px 44px rgba(51,129,190,.22);
+      border:1px solid rgba(102,169,218,.22);
+      transition:transform 220ms var(--ease), box-shadow 220ms var(--ease);
+    }
+    .chat-fab:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 26px 54px rgba(51,129,190,.28)}
+
+    .companion-panel{
+      position:absolute;
+      right:32px;
+      top:112px;
+      z-index:28;
+      width:min(360px,calc(100vw - 48px));
+      height:min(560px,calc(100vh - 250px));
+      min-height:380px;
+      display:flex;
+      flex-direction:column;
+      padding:18px;
+      border:1px solid rgba(91,151,198,.22);
+      border-radius:28px;
+      background:rgba(255,255,255,.66);
+      box-shadow:var(--shadow);
+      backdrop-filter:blur(26px) saturate(160%);
+      transform:translateX(calc(100% + 44px));
+      opacity:0;
+      pointer-events:none;
+      transition:transform 360ms var(--ease), opacity 280ms var(--ease);
+    }
+    .companion-panel.is-open{transform:translateX(0);opacity:1;pointer-events:auto}
+    .companion-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .companion-head strong{display:block;font-size:17px}
+    .companion-head span{display:block;margin-top:3px;font-size:11px;color:#6d90aa;text-transform:uppercase;letter-spacing:.18em}
+    #closeCompanion{
+      width:34px;height:34px;border-radius:999px;background:rgba(230,246,255,.7);color:#5f86a2;font-size:20px;
+    }
+    .messages{
+      flex:1;
+      overflow:auto;
+      padding:6px 4px 8px;
+      scrollbar-width:thin;
+    }
+    .messages p{
+      max-width:86%;
+      margin:0 0 10px;
+      padding:11px 13px;
+      line-height:1.55;
+      font-size:14px;
+      border-radius:16px;
+      box-shadow:0 10px 24px rgba(60,123,170,.08);
+      animation:messageIn .22s var(--ease) both;
+    }
+    @keyframes messageIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+    .messages .bot{background:rgba(240,249,255,.92);color:#315b78;border-bottom-left-radius:5px}
+    .messages .user{margin-left:auto;background:linear-gradient(135deg,#70bdf0,#bfe9ff);color:#0e3655;border-bottom-right-radius:5px}
+    .message-input{display:flex;gap:8px;padding-top:12px;border-top:1px solid rgba(91,151,198,.18)}
+    .message-input input{
+      flex:1;
+      min-width:0;
+      border:1px solid rgba(91,151,198,.20);
+      outline:none;
+      border-radius:16px;
+      padding:12px 13px;
+      color:#12395a;
+      background:rgba(255,255,255,.66);
+    }
+    .message-input button{
+      width:44px;border-radius:16px;background:linear-gradient(135deg,#a5dcff,#f7fcff);color:#2b79ae;font-weight:900;
+    }
+
+    .setup-panel{
+      position:absolute;
+      inset:112px 28px 170px;
+      z-index:5;
+      display:grid;
+      place-items:center;
+      pointer-events:none;
+      transition:opacity 420ms var(--ease), transform 420ms var(--ease);
+    }
+    .setup-card{
+      pointer-events:auto;
+      width:min(700px,calc(100vw - 56px));
+      padding:38px 42px;
+      border-radius:var(--radius-xl);
+      border:1px solid rgba(112,175,221,.25);
+      background:linear-gradient(145deg,rgba(255,255,255,.68),rgba(235,248,255,.48));
+      box-shadow:var(--shadow);
+      backdrop-filter:blur(28px) saturate(160%);
+      text-align:center;
+    }
+    .setup-kicker{
+      margin:0 0 10px;
+      font-size:13px;
+      color:#5d91b7;
+      font-weight:800;
+      letter-spacing:.22em;
+      text-transform:uppercase;
+    }
+    .setup-card h1{
+      margin:0 auto 18px;
+      max-width:520px;
+      font-size:clamp(34px,5vw,58px);
+      line-height:1.08;
+      letter-spacing:-.055em;
+      color:#12395a;
+    }
+    .setup-summary{
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:9px;
+      margin:0 0 18px;
+    }
+    .setup-summary span{
+      padding:8px 12px;
+      border-radius:999px;
+      color:#3a749f;
+      background:rgba(255,255,255,.66);
+      border:1px solid rgba(91,151,198,.18);
+      box-shadow:0 8px 20px rgba(69,135,187,.08);
+      font-weight:700;
+      font-size:14px;
+    }
+    #sceneSubtitle{margin:0 auto 26px;color:#6288a5;letter-spacing:.04em;line-height:1.6}
+    .center-start{
+      height:58px;
+      min-width:190px;
+      padding:0 34px;
+      border-radius:999px;
+      color:#0d3554;
+      font-weight:900;
+      letter-spacing:.05em;
+      background:linear-gradient(135deg,#75c6f7,#d7f4ff 64%,#ffffff);
+      box-shadow:0 18px 42px rgba(68,152,214,.25), inset 0 1px 0 rgba(255,255,255,.9);
+      transition:transform 220ms var(--ease), box-shadow 220ms var(--ease);
+    }
+    .center-start:hover{transform:translateY(-2px);box-shadow:0 24px 52px rgba(68,152,214,.30)}
+
+    .bottom-dock{
+      position:absolute;
+      left:28px;
+      right:28px;
+      bottom:22px;
+      z-index:18;
+      display:grid;
+      grid-template-columns:150px minmax(180px,1fr) 1.6fr minmax(240px,1.1fr) auto;
+      gap:12px;
+      align-items:stretch;
+      min-height:120px;
+      padding:14px;
+      border:1px solid rgba(91,151,198,.22);
+      border-radius:30px;
+      background:rgba(255,255,255,.62);
+      box-shadow:var(--shadow-soft);
+      backdrop-filter:blur(26px) saturate(160%);
+    }
+    .dock-timer,
+    .dock-section,
+    .dock-actions{
+      border-radius:22px;
+      background:rgba(255,255,255,.52);
+      border:1px solid rgba(91,151,198,.16);
+      padding:14px;
+    }
+    .dock-timer{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+    .dock-timer span{font-size:38px;line-height:1;font-weight:900;letter-spacing:-.04em;color:#12395a;font-variant-numeric:tabular-nums}
+    .dock-timer small{margin-top:7px;color:#6d90aa;font-weight:700}
+    .dock-section label{display:block;margin-bottom:9px;color:#6b90aa;font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+    .dock-section input{
+      width:100%;
+      border:1px solid rgba(91,151,198,.18);
+      outline:none;
+      border-radius:16px;
+      padding:11px 13px;
+      background:rgba(255,255,255,.72);
+      color:#12395a;
+    }
+    .dock-chips{display:flex;flex-wrap:wrap;gap:8px}
+    .dock-chips button{padding:9px 12px;color:#557d99;font-size:13px;font-weight:750;background:rgba(255,255,255,.60)}
+    .custom-time{display:none;align-items:center;gap:8px;margin-top:10px;color:#6c8da5;font-size:13px}
+    .custom-time.is-open{display:flex}
+    .custom-time input{max-width:96px;padding:8px 10px;border-radius:12px}
+    .focus-only{display:none}
+    .dock-actions{display:flex;align-items:center;justify-content:center;gap:10px;min-width:170px}
+    .primary-action,.secondary-action,.warm-action{
+      min-height:46px;
+      padding:0 18px;
+      border-radius:16px;
+      font-weight:900;
+      transition:transform 180ms var(--ease), box-shadow 180ms var(--ease);
+    }
+    .primary-action,.warm-action{background:linear-gradient(135deg,#6dbff1,#dff5ff);color:#113b5a;box-shadow:0 14px 28px rgba(83,157,213,.20)}
+    .secondary-action{background:rgba(255,255,255,.70);color:#47708c;border:1px solid rgba(91,151,198,.18)}
+    .primary-action:hover,.secondary-action:hover,.warm-action:hover{transform:translateY(-1px)}
+
+    .result-screen{
+      position:absolute;
+      inset:112px 28px 170px;
+      z-index:30;
+      display:grid;
+      place-items:center;
+      opacity:0;
+      transform:translateY(18px) scale(.985);
+      pointer-events:none;
+      transition:opacity 420ms var(--ease), transform 420ms var(--ease);
+    }
+    .result-card{
+      width:min(1060px,calc(100vw - 56px));
+      max-height:calc(100vh - 300px);
+      display:grid;
+      grid-template-columns:minmax(340px,.96fr) minmax(320px,.72fr);
+      gap:18px;
+      padding:18px;
+      border-radius:34px;
+      border:1px solid rgba(91,151,198,.24);
+      background:rgba(255,255,255,.70);
+      box-shadow:var(--shadow);
+      backdrop-filter:blur(30px) saturate(160%);
+    }
+    .result-main{padding:30px;border-radius:26px;background:linear-gradient(145deg,rgba(241,250,255,.86),rgba(255,255,255,.56));border:1px solid rgba(91,151,198,.16)}
+    .script-line{margin:0 0 10px;color:#6c94b0;font-size:13px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}
+    .result-main h2{margin:0 0 12px;font-size:clamp(32px,4vw,54px);line-height:1.05;letter-spacing:-.05em;color:#12395a}
+    .result-main>p:not(.script-line){margin:0 0 22px;color:#527b99;line-height:1.7}
+    .result-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}
+    .result-stats div{padding:16px;border-radius:20px;background:rgba(255,255,255,.65);border:1px solid rgba(91,151,198,.16)}
+    .result-stats strong{display:block;font-size:28px;line-height:1;color:#173f60;font-variant-numeric:tabular-nums}
+    .result-stats span{display:block;margin-top:8px;color:#6d90aa;font-size:12px;font-weight:800}
+    .result-buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+    .proof-preview{display:grid;place-items:center;min-height:0;padding:18px;border-radius:26px;background:radial-gradient(circle at 50% 0%,rgba(220,244,255,.90),rgba(255,255,255,.54));border:1px solid rgba(91,151,198,.16)}
+    #proofCanvas{display:block;width:min(310px,100%);height:auto;aspect-ratio:3/4;border-radius:22px;box-shadow:0 24px 58px rgba(48,111,158,.22);background:#fff}
+
+    .app[data-view="focus"] .setup-panel,
+    .app[data-view="paused"] .setup-panel,
+    .app[data-view="result"] .setup-panel{opacity:0;transform:translateY(-10px);pointer-events:none}
+    .app[data-view="focus"] .setup-only,
+    .app[data-view="paused"] .setup-only,
+    .app[data-view="result"] .setup-only{display:none}
+    .app[data-view="focus"] .focus-only,
+    .app[data-view="paused"] .focus-only{display:flex;flex-direction:column;justify-content:center}
+    .app[data-view="focus"] .dock-actions.focus-only,
+    .app[data-view="paused"] .dock-actions.focus-only{display:flex}
+    .app[data-view="focus"] .dock-section.focus-only,
+    .app[data-view="paused"] .dock-section.focus-only{display:flex}
+    .app[data-view="focus"] .bottom-dock,
+    .app[data-view="paused"] .bottom-dock{grid-template-columns:150px minmax(240px,1fr) auto}
+    .app[data-view="focus"] .dock-section:not(.focus-only),
+    .app[data-view="paused"] .dock-section:not(.focus-only){display:none}
+    .app[data-view="result"] .result-screen{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+    .app[data-view="result"] .bottom-dock{opacity:0;pointer-events:none;transform:translateY(18px)}
+    .bottom-dock{transition:opacity 380ms var(--ease), transform 380ms var(--ease)}
+
+    @media (max-width:980px){
+      body{overflow:auto}
+      .app{min-height:100svh;overflow:hidden;padding-bottom:190px}
+      .topbar{position:relative;left:auto;right:auto;top:auto;margin:14px;flex-wrap:wrap;min-height:auto}
+      .brand{width:100%;min-width:0;justify-content:center}
+      .scene-tabs{order:3;width:100%;overflow:auto;justify-content:flex-start;padding-bottom:2px}
+      .top-actions{margin-left:auto;margin-right:auto}
+      .setup-panel,.result-screen{position:relative;inset:auto;margin:20px 14px 150px;min-height:440px}
+      .setup-card{padding:30px 22px}
+      .bottom-dock{position:fixed;left:12px;right:12px;bottom:12px;grid-template-columns:1fr;max-height:48svh;overflow:auto;min-height:0;border-radius:26px}
+      .dock-timer span{font-size:32px}
+      .result-card{grid-template-columns:1fr;max-height:none}
+      .proof-preview{display:none}
+      .companion-panel{top:96px;right:14px;height:min(520px,calc(100svh - 140px))}
+      .chat-fab{right:18px;bottom:calc(48svh + 26px)}
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app" data-view="setup" data-scene="sakura">
+    <canvas id="mainCanvas" aria-hidden="true"></canvas>
+    <div class="atmosphere" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="时光温室首页">
+        <span class="brand-dot"></span>
+        <span class="brand-title">时光温室</span>
+        <span class="brand-en">Time Greenhouse</span>
+      </a>
+
+      <nav class="scene-tabs" id="sceneOptions" aria-label="成长场景">
+        <button type="button" class="is-selected" data-scene="sakura">樱花温室</button>
+        <button type="button" data-scene="stars">星空营地</button>
+        <button type="button" data-scene="frost">雪夜小屋</button>
+        <button type="button" data-scene="neon">雨夜窗景</button>
+      </nav>
+
+      <div class="top-actions" aria-label="页面操作">
+        <button type="button" class="icon-pill" id="softModeBtn" title="淡蓝模式">水</button>
+        <button type="button" class="icon-pill" id="openCompanionTop" title="打开陪伴">♡</button>
+        <button type="button" class="text-pill" id="saveProofTop">保存证明</button>
+      </div>
+    </header>
+
+    <button type="button" class="chat-fab" id="chatToggle" aria-label="打开陪伴聊天">♡</button>
+
+    <aside class="companion-panel" id="companionPanel" aria-label="专注陪伴">
+      <div class="companion-head">
+        <div>
+          <strong>专注陪伴</strong>
+          <span>quiet companion</span>
+        </div>
+        <button type="button" id="closeCompanion" aria-label="关闭陪伴面板">×</button>
+      </div>
+      <div class="messages" id="messages">
+        <p class="bot">你好，我就在这里。开始后我会安静陪你，偶尔给你一句轻轻的提醒。</p>
+      </div>
+      <div class="message-input">
+        <input id="companionInput" maxlength="42" placeholder="轻声说点什么..." />
+        <button type="button" id="sendMessage" aria-label="发送">➤</button>
+      </div>
+    </aside>
+
+    <section class="setup-panel" aria-label="开始专注">
+      <div class="setup-card">
+        <p class="setup-kicker">Focus Room</p>
+        <h1>先选好这一程，再让时间慢慢生长</h1>
+        <div class="setup-summary">
+          <span id="previewSceneName">樱花温室</span>
+          <span id="previewDuration">25 分钟</span>
+          <span id="previewProof">清新手账</span>
+        </div>
+        <p id="sceneSubtitle">枝桠会随时间伸展，最后开成一树樱花。</p>
+        <button type="button" class="center-start" id="startBtn">开始专注</button>
+      </div>
+    </section>
+
+    <section class="bottom-dock" aria-label="专注控制台">
+      <div class="dock-timer">
+        <span id="timerText">25:00</span>
+        <small id="dockStatus">准备开始</small>
+      </div>
+
+      <div class="dock-section setup-only">
+        <label for="goalInput">目标</label>
+        <input id="goalInput" maxlength="28" placeholder="写下这次想完成的事" />
+      </div>
+
+      <div class="dock-section setup-only">
+        <label>时长</label>
+        <div class="dock-chips" id="durationOptions">
+          <button type="button" data-minutes="5">5 分</button>
+          <button type="button" class="is-selected" data-minutes="25">25 分</button>
+          <button type="button" data-minutes="45">45 分</button>
+          <button type="button" data-minutes="60">60 分</button>
+          <button type="button" data-minutes="90">90 分</button>
+          <button type="button" data-minutes="custom">自定义</button>
+        </div>
+        <div class="custom-time" id="customTimeBox">
+          <input id="customMinutes" type="number" min="1" max="180" step="1" value="30" />
+          <span>分钟</span>
+        </div>
+      </div>
+
+      <div class="dock-section setup-only">
+        <label>时间证明风格</label>
+        <div class="dock-chips proof-chips" id="proofOptions">
+          <button type="button" class="is-selected" data-style="journal">手账</button>
+          <button type="button" data-style="minimal">极简</button>
+          <button type="button" data-style="dream">梦幻</button>
+          <button type="button" data-style="study">打卡</button>
+        </div>
+      </div>
+
+      <div class="dock-section focus-only">
+        <label>本次目标</label>
+        <strong id="focusGoal">安静专注</strong>
+      </div>
+
+      <div class="dock-actions">
+        <button type="button" class="primary-action focus-only" id="pauseBtn">暂停一次</button>
+        <button type="button" class="secondary-action focus-only" id="finishEarlyBtn">结束本程</button>
+        <button type="button" class="primary-action setup-only" id="startBtnDock">开始</button>
+      </div>
+    </section>
+
+    <section class="result-screen" id="resultScreen" aria-label="专注结果">
+      <div class="result-card">
+        <div class="result-main">
+          <p class="script-line" id="resultEnglish">A quiet proof of time</p>
+          <h2 id="resultTitle">时间存在证明</h2>
+          <p id="resultQuote">你把一段时间认真地留在了世界上。</p>
+          <div class="result-stats">
+            <div>
+              <strong id="resultDuration">25</strong>
+              <span>专注分钟</span>
+            </div>
+            <div>
+              <strong>1</strong>
+              <span>完成目标</span>
+            </div>
+            <div>
+              <strong id="resultCount">1</strong>
+              <span>累计完成</span>
+            </div>
+          </div>
+          <div class="result-buttons">
+            <button type="button" class="warm-action" id="downloadBtn">保存证明</button>
+            <button type="button" class="secondary-action" id="restBtn">休息 5 分钟</button>
+            <button type="button" class="secondary-action" id="againBtn">再种一次</button>
+          </div>
+        </div>
+        <div class="proof-preview">
+          <canvas id="proofCanvas" width="1080" height="1440"></canvas>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const app = document.getElementById('app');
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const proofCanvas = document.getElementById('proofCanvas');
+    const proofCtx = proofCanvas.getContext('2d');
+
+    const sceneOptions = document.getElementById('sceneOptions');
+    const proofOptions = document.getElementById('proofOptions');
+    const durationOptions = document.getElementById('durationOptions');
+    const customTimeBox = document.getElementById('customTimeBox');
+    const customMinutes = document.getElementById('customMinutes');
+    const timerText = document.getElementById('timerText');
+    const dockStatus = document.getElementById('dockStatus');
+    const goalInput = document.getElementById('goalInput');
+    const focusGoal = document.getElementById('focusGoal');
+    const previewSceneName = document.getElementById('previewSceneName');
+    const previewDuration = document.getElementById('previewDuration');
+    const previewProof = document.getElementById('previewProof');
+    const sceneSubtitle = document.getElementById('sceneSubtitle');
+    const resultEnglish = document.getElementById('resultEnglish');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultQuote = document.getElementById('resultQuote');
+    const resultDuration = document.getElementById('resultDuration');
+    const resultCount = document.getElementById('resultCount');
+
+    const startBtn = document.getElementById('startBtn');
+    const startBtnDock = document.getElementById('startBtnDock');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const finishEarlyBtn = document.getElementById('finishEarlyBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const saveProofTop = document.getElementById('saveProofTop');
+    const restBtn = document.getElementById('restBtn');
+    const againBtn = document.getElementById('againBtn');
+
+    const chatToggle = document.getElementById('chatToggle');
+    const openCompanionTop = document.getElementById('openCompanionTop');
+    const closeCompanion = document.getElementById('closeCompanion');
+    const companionPanel = document.getElementById('companionPanel');
+    const messages = document.getElementById('messages');
+    const companionInput = document.getElementById('companionInput');
+    const sendMessage = document.getElementById('sendMessage');
+
+    const SCENES = {
+      sakura: {
+        name: '樱花温室',
+        subtitle: '枝桠会随时间伸展，最后开成一树樱花。',
+        proofTitle: '一树花开',
+        english: 'A tree has bloomed',
+        quote: '你让今天多开了一小枝花。',
+        bg: ['#eefaff', '#fbfdff', '#dff3ff']
+      },
+      stars: {
+        name: '星空营地',
+        subtitle: '星星会一颗颗亮起，慢慢连成属于你的星座。',
+        proofTitle: '星座成形',
+        english: 'A constellation is named after your focus',
+        quote: '一颗星不算什么，但你把它们连成了方向。',
+        bg: ['#eaf7ff', '#f7fbff', '#dcefff']
+      },
+      frost: {
+        name: '雪夜小屋',
+        subtitle: '霜花会从窗角生长，像安静的时间纹路。',
+        proofTitle: '霜花满窗',
+        english: 'Frost grew quietly on the window',
+        quote: '安静不是停滞，是你在积蓄力量。',
+        bg: ['#f5fcff', '#ffffff', '#e2f4ff']
+      },
+      neon: {
+        name: '雨夜窗景',
+        subtitle: '城市灯光会一盏盏亮起，雨线把时间照得很清楚。',
+        proofTitle: '灯火渐明',
+        english: 'The city lights turned on for your time',
+        quote: '你坐在这里，也把远处的一盏灯点亮了。',
+        bg: ['#e8f7ff', '#f8fdff', '#d7efff']
+      }
+    };
+
+    const PROOFS = {
+      journal: { label: '清新手账', stamp: 'JOURNAL' },
+      minimal: { label: '极简蓝卡', stamp: 'MINIMAL' },
+      dream: { label: '梦幻光影', stamp: 'DREAM' },
+      study: { label: '学习打卡', stamp: 'CHECK-IN' }
+    };
+
+    const botLines = [
+      '慢慢来，先把注意力放回眼前这一小步。',
+      '我在这里，不催你。你只需要继续。',
+      '已经很好了，保持这个节奏。',
+      '把手机放远一点，让画面替你记录这段时间。',
+      '不要急着评判效率，先完成这一程。'
+    ];
+
+    function getStoredCount(){
+      try{ return Number(localStorage.getItem('timeGreenhouseCount') || '0'); }
+      catch(e){ return 0; }
+    }
+    function setStoredCount(value){
+      try{ localStorage.setItem('timeGreenhouseCount', String(value)); }
+      catch(e){}
+    }
+
+    let state = {
+      view: 'setup',
+      scene: 'sakura',
+      proofStyle: 'journal',
+      durationMinutes: 25,
+      selectedDuration: '25',
+      totalSeconds: 1500,
+      elapsedSeconds: 0,
+      focusStartedAt: 0,
+      elapsedBeforePause: 0,
+      proofReady: false,
+      proofDataUrl: '',
+      completionCount: getStoredCount(),
+      lastWhisper: -1,
+      goal: ''
+    };
+
+    function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+    function lerp(a,b,t){ return a + (b-a)*t; }
+    function easeOut(t){ return 1 - Math.pow(1 - clamp(t,0,1), 3); }
+    function formatTime(seconds){
+      seconds = Math.max(0, Math.ceil(seconds));
+      const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+      const s = String(seconds % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+    function nowText(){
+      const d = new Date();
+      const pad = n => String(n).padStart(2,'0');
+      return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}  ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    function roundedRect(c,x,y,w,h,r){
+      r = Math.min(r, w/2, h/2);
+      c.beginPath();
+      c.moveTo(x+r,y);
+      c.arcTo(x+w,y,x+w,y+h,r);
+      c.arcTo(x+w,y+h,x,y+h,r);
+      c.arcTo(x,y+h,x,y,r);
+      c.arcTo(x,y,x+w,y,r);
+      c.closePath();
+    }
+    function setCanvasFont(c, size, weight='600'){
+      c.font = `${weight} ${size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    }
+    function fitText(c, text, maxWidth, fontSize, weight='700'){
+      let size = fontSize;
+      while(size > 28){
+        setCanvasFont(c,size,weight);
+        if(c.measureText(text).width <= maxWidth) break;
+        size -= 2;
+      }
+      return size;
+    }
+
+    function updatePreview(){
+      const scene = SCENES[state.scene];
+      previewSceneName.textContent = scene.name;
+      previewDuration.textContent = `${state.durationMinutes} 分钟`;
+      previewProof.textContent = PROOFS[state.proofStyle].label;
+      sceneSubtitle.textContent = scene.subtitle;
+      timerText.textContent = formatTime(state.durationMinutes * 60);
+      app.dataset.scene = state.scene;
+    }
+
+    function setView(view){
+      state.view = view;
+      app.dataset.view = view;
+      const locked = view === 'focus' || view === 'paused';
+      sceneOptions.classList.toggle('is-locked', locked);
+      sceneOptions.querySelectorAll('button').forEach(btn => {
+        btn.disabled = locked;
+        btn.title = locked ? '本程专注已开始，成长场景不能修改' : '';
+      });
+      durationOptions.querySelectorAll('button').forEach(btn => btn.disabled = locked);
+      proofOptions.querySelectorAll('button').forEach(btn => btn.disabled = locked);
+      customMinutes.disabled = locked;
+      goalInput.disabled = locked;
+    }
+
+    function resizeCanvas(){
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      drawScene(getProgress());
+    }
+
+    function getProgress(){
+      if(state.view === 'setup') return 0.06;
+      if(state.view === 'result') return 1;
+      return clamp(state.elapsedSeconds / state.totalSeconds, 0, 1);
+    }
+
+    function drawBackground(c,w,h,sceneKey){
+      const gradient = c.createLinearGradient(0,0,w,h);
+      const bg = SCENES[sceneKey].bg;
+      gradient.addColorStop(0,bg[0]);
+      gradient.addColorStop(.48,bg[1]);
+      gradient.addColorStop(1,bg[2]);
+      c.fillStyle = gradient;
+      c.fillRect(0,0,w,h);
+
+      c.save();
+      c.globalAlpha = .5;
+      for(let i=0;i<18;i++){
+        const x = (i*217 % (w+220)) - 110;
+        const y = (i*97 % (h+180)) - 90;
+        const r = 90 + (i%4)*34;
+        const g = c.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,'rgba(255,255,255,.72)');
+        g.addColorStop(1,'rgba(255,255,255,0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(x,y,r,0,Math.PI*2);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    function drawWindow(c,w,h){
+      c.save();
+      const x = w*.08, y = h*.14, ww = w*.84, wh = h*.66;
+      roundedRect(c,x,y,ww,wh,28);
+      c.fillStyle = 'rgba(255,255,255,.18)';
+      c.fill();
+      c.strokeStyle = 'rgba(92,155,202,.18)';
+      c.lineWidth = 1;
+      c.stroke();
+      c.globalAlpha = .54;
+      c.strokeStyle = 'rgba(255,255,255,.55)';
+      c.beginPath();
+      c.moveTo(x+ww*.5,y+24); c.lineTo(x+ww*.5,y+wh-24);
+      c.moveTo(x+24,y+wh*.54); c.lineTo(x+ww-24,y+wh*.54);
+      c.stroke();
+      c.restore();
+    }
+
+    function drawBranch(c,x1,y1,len,angle,depth,progress){
+      if(depth <= 0 || progress <= 0) return;
+      const local = clamp(progress * 1.35 - (6-depth)*.13, 0, 1);
+      if(local <= 0) return;
+      const x2 = x1 + Math.cos(angle) * len * local;
+      const y2 = y1 + Math.sin(angle) * len * local;
+      c.lineCap = 'round';
+      c.lineWidth = Math.max(2, depth * 2.2);
+      c.strokeStyle = `rgba(104,91,94,${.44 + depth*.055})`;
+      c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
+      if(local > .72){
+        drawBranch(c,x2,y2,len*.70,angle-.56,depth-1,progress-.07);
+        drawBranch(c,x2,y2,len*.64,angle+.46,depth-1,progress-.04);
+        if(depth % 2 === 0) drawBranch(c,x2,y2,len*.50,angle+.08,depth-1,progress-.10);
+      }
+      if(depth <= 3 && progress > .52){
+        const bloom = clamp((progress-.52)*2.2,0,1);
+        const count = Math.floor(4 * bloom);
+        for(let i=0;i<count;i++){
+          const a = i * Math.PI * .72 + depth;
+          const px = x2 + Math.cos(a) * (10 + i*3);
+          const py = y2 + Math.sin(a) * (7 + i*2);
+          c.fillStyle = `rgba(255,174,204,${.55 + bloom*.38})`;
+          c.beginPath(); c.ellipse(px,py,5+3*bloom,3+2*bloom,a,0,Math.PI*2); c.fill();
+          c.fillStyle = `rgba(255,255,255,${.46*bloom})`;
+          c.beginPath(); c.arc(px-1,py-1,2.2,0,Math.PI*2); c.fill();
+        }
+      }
+    }
+
+    function drawSakura(c,w,h,p){
+      drawBackground(c,w,h,'sakura');
+      drawWindow(c,w,h);
+      c.save();
+      drawBranch(c,w*.5,h*.83,h*.22,-Math.PI/2,6,easeOut(p));
+      c.globalAlpha = clamp((p-.45)*1.6,0,.9);
+      for(let i=0;i<52;i++){
+        const t = (i*37)%100/100;
+        const x = (i*83 % w);
+        const y = h*.20 + (i*47 % (h*.56));
+        if(t < p){
+          c.fillStyle = 'rgba(255,185,211,.46)';
+          c.beginPath(); c.ellipse(x,y,5,3,(i%8),0,Math.PI*2); c.fill();
+        }
+      }
+      c.restore();
+    }
+
+    function drawStars(c,w,h,p){
+      drawBackground(c,w,h,'stars');
+      drawWindow(c,w,h);
+      c.save();
+      const sky = c.createLinearGradient(0,h*.10,0,h*.82);
+      sky.addColorStop(0,'rgba(28,58,102,.20)');
+      sky.addColorStop(1,'rgba(255,255,255,.03)');
+      c.fillStyle = sky;
+      c.fillRect(0,0,w,h);
+      const pts = [];
+      for(let i=0;i<34;i++){
+        pts.push({x:w*(.17 + ((i*73)%68)/100), y:h*(.18 + ((i*41)%47)/100), r:1.6+(i%4)*.7});
+      }
+      const visible = Math.floor(pts.length * easeOut(p));
+      c.strokeStyle = 'rgba(116,181,230,.46)';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      for(let i=1;i<visible;i++){
+        const a = pts[i-1], b = pts[i];
+        if(Math.abs(a.x-b.x)<w*.36 && Math.abs(a.y-b.y)<h*.28){ c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); }
+      }
+      c.stroke();
+      for(let i=0;i<visible;i++){
+        const star = pts[i];
+        const glow = c.createRadialGradient(star.x,star.y,0,star.x,star.y,22);
+        glow.addColorStop(0,'rgba(255,255,255,.95)');
+        glow.addColorStop(1,'rgba(141,204,248,0)');
+        c.fillStyle = glow;
+        c.beginPath(); c.arc(star.x,star.y,20,0,Math.PI*2); c.fill();
+        c.fillStyle = '#ffffff';
+        c.beginPath(); c.arc(star.x,star.y,star.r,0,Math.PI*2); c.fill();
+      }
+      const tentP = clamp(p*1.35,0,1);
+      c.globalAlpha = .9;
+      c.fillStyle = 'rgba(255,255,255,.55)';
+      c.beginPath();
+      c.moveTo(w*.38,h*.78);
+      c.lineTo(w*.5,h*.60 + (1-tentP)*90);
+      c.lineTo(w*.62,h*.78);
+      c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(74,130,177,.24)'; c.stroke();
+      c.restore();
+    }
+
+    function drawFrost(c,w,h,p){
+      drawBackground(c,w,h,'frost');
+      drawWindow(c,w,h);
+      c.save();
+      c.strokeStyle = 'rgba(143,203,237,.62)';
+      c.lineCap = 'round';
+      const origins = [[w*.11,h*.18],[w*.88,h*.19],[w*.12,h*.76],[w*.88,h*.76],[w*.50,h*.15]];
+      const total = 58;
+      const visible = Math.floor(total * easeOut(p));
+      let n=0;
+      origins.forEach((o,idx)=>{
+        for(let i=0;i<14;i++){
+          if(n++ > visible) return;
+          const len = 18 + (i%5)*16 + idx*3;
+          const a = (idx*Math.PI*.5) + (i-6)*.18;
+          const x1=o[0], y1=o[1];
+          const x2=x1+Math.cos(a)*len*(.7+p*.45);
+          const y2=y1+Math.sin(a)*len*(.7+p*.45);
+          c.lineWidth = 1 + (i%3)*.55;
+          c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
+          for(let k=0;k<3;k++){
+            const tx = lerp(x1,x2,.35+k*.22), ty = lerp(y1,y2,.35+k*.22);
+            c.beginPath(); c.moveTo(tx,ty); c.lineTo(tx+Math.cos(a+.7)*11,ty+Math.sin(a+.7)*11); c.stroke();
+            c.beginPath(); c.moveTo(tx,ty); c.lineTo(tx+Math.cos(a-.7)*11,ty+Math.sin(a-.7)*11); c.stroke();
+          }
+        }
+      });
+      c.fillStyle = `rgba(255,255,255,${.22 + p*.28})`;
+      for(let i=0;i<90*p;i++){
+        const x = i*89 % w, y = i*53 % h;
+        c.beginPath(); c.arc(x,y,1.2+(i%3),0,Math.PI*2); c.fill();
+      }
+      c.restore();
+    }
+
+    function drawNeon(c,w,h,p){
+      drawBackground(c,w,h,'neon');
+      drawWindow(c,w,h);
+      c.save();
+      const baseY = h*.78;
+      const buildings = 24;
+      for(let i=0;i<buildings;i++){
+        const bw = w/buildings * .82;
+        const x = i*w/buildings + w*.08;
+        const bh = h*(.14 + ((i*17)%23)/100);
+        c.fillStyle = 'rgba(38,74,107,.18)';
+        roundedRect(c,x,baseY-bh,bw,bh,6); c.fill();
+        const windows = Math.floor(lerp(0, 7 + (i%5), p));
+        for(let j=0;j<windows;j++){
+          const wx = x + 7 + (j%3)*13;
+          const wy = baseY - bh + 12 + Math.floor(j/3)*18;
+          const lit = (j/buildings + i/buildings) < p + .08;
+          c.fillStyle = lit ? 'rgba(124,218,255,.82)' : 'rgba(255,255,255,.16)';
+          c.fillRect(wx,wy,6,8);
+          if(lit){
+            c.shadowColor = 'rgba(83,196,255,.9)'; c.shadowBlur = 10;
+            c.fillRect(wx,wy,6,8);
+            c.shadowBlur = 0;
+          }
+        }
+      }
+      c.strokeStyle = 'rgba(80,150,204,.22)';
+      c.lineWidth = 1;
+      for(let i=0;i<44;i++){
+        const x = (i*61)%w;
+        const y = (i*37)%h;
+        c.beginPath(); c.moveTo(x,y); c.lineTo(x+12,y+38); c.stroke();
+      }
+      c.globalAlpha = clamp(p*1.2,0,1);
+      const glow = c.createRadialGradient(w*.5,h*.68,0,w*.5,h*.68,w*.45);
+      glow.addColorStop(0,'rgba(105,203,255,.25)');
+      glow.addColorStop(1,'rgba(105,203,255,0)');
+      c.fillStyle = glow; c.fillRect(0,0,w,h);
+      c.restore();
+    }
+
+    function drawScene(progress){
+      const w = window.innerWidth, h = window.innerHeight;
+      if(!w || !h) return;
+      ctx.clearRect(0,0,w,h);
+      if(state.scene === 'sakura') drawSakura(ctx,w,h,progress);
+      if(state.scene === 'stars') drawStars(ctx,w,h,progress);
+      if(state.scene === 'frost') drawFrost(ctx,w,h,progress);
+      if(state.scene === 'neon') drawNeon(ctx,w,h,progress);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.fillRect(0,0,w,h);
+      ctx.restore();
+    }
+
+    function tick(){
+      if(state.view === 'focus'){
+        const now = performance.now();
+        state.elapsedSeconds = state.elapsedBeforePause + (now - state.focusStartedAt)/1000;
+        const remaining = state.totalSeconds - state.elapsedSeconds;
+        timerText.textContent = formatTime(remaining);
+        dockStatus.textContent = `正在生长 · ${Math.round(getProgress()*100)}%`;
+        const minuteMark = Math.floor(state.elapsedSeconds / 300);
+        if(minuteMark > state.lastWhisper && state.elapsedSeconds > 20){
+          state.lastWhisper = minuteMark;
+          addMessage('bot', botLines[minuteMark % botLines.length]);
+        }
+        if(remaining <= 0){
+          completeFocus(false);
+        }
+      }
+      drawScene(getProgress());
+      requestAnimationFrame(tick);
+    }
+
+    function addMessage(type, text){
+      const p = document.createElement('p');
+      p.className = type;
+      p.textContent = text;
+      messages.appendChild(p);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function botReply(text){
+      const lower = text.toLowerCase();
+      if(lower.includes('累') || text.includes('困')) return '那就把目标缩小一点，先坚持到下一分钟。你不用完美，只要回来。';
+      if(lower.includes('焦虑') || lower.includes('烦')) return '先呼一口气。现在只做一件事，把这一小段时间走完。';
+      if(lower.includes('开始')) return '好，我们开始。你专注，我帮你记住这段时间。';
+      if(lower.includes('谢谢')) return '不客气。你愿意继续，本身就很了不起。';
+      return botLines[Math.floor(Math.random()*botLines.length)];
+    }
+
+    function sendCompanion(){
+      const text = companionInput.value.trim();
+      if(!text) return;
+      companionInput.value = '';
+      addMessage('user', text);
+      setTimeout(()=>addMessage('bot', botReply(text)), 260);
+    }
+
+    function startFocus(){
+      state.goal = goalInput.value.trim() || '安静专注';
+      state.totalSeconds = state.durationMinutes * 60;
+      state.elapsedSeconds = 0;
+      state.elapsedBeforePause = 0;
+      state.focusStartedAt = performance.now();
+      state.lastWhisper = -1;
+      state.proofReady = false;
+      state.proofDataUrl = '';
+      focusGoal.textContent = state.goal;
+      resultDuration.textContent = state.durationMinutes;
+      setView('focus');
+      dockStatus.textContent = '正在生长 · 0%';
+      pauseBtn.textContent = '暂停一次';
+      addMessage('bot', `这一程已经开始：${state.goal}。成长场景已锁定，等结束后我会给你生成时间证明。`);
+    }
+
+    function pauseOrResume(){
+      if(state.view === 'focus'){
+        state.elapsedBeforePause = state.elapsedSeconds;
+        setView('paused');
+        pauseBtn.textContent = '继续专注';
+        dockStatus.textContent = '已暂停';
+        addMessage('bot','已经暂停。回来时轻轻点一下继续就好。');
+      }else if(state.view === 'paused'){
+        state.focusStartedAt = performance.now();
+        setView('focus');
+        pauseBtn.textContent = '暂停一次';
+        addMessage('bot','欢迎回来，我们继续让时间生长。');
+      }
+    }
+
+    function completeFocus(early){
+      if(state.view === 'result') return;
+      if(state.view === 'paused') state.elapsedSeconds = state.elapsedBeforePause;
+      const actualMinutes = Math.max(1, Math.round(Math.min(state.elapsedSeconds, state.totalSeconds) / 60));
+      state.completionCount += 1;
+      setStoredCount(state.completionCount);
+      const scene = SCENES[state.scene];
+      resultEnglish.textContent = scene.english;
+      resultTitle.textContent = scene.proofTitle;
+      resultQuote.textContent = early ? '你提前收束了这一程，但已经留下了一段真实的专注。' : scene.quote;
+      resultDuration.textContent = actualMinutes;
+      resultCount.textContent = state.completionCount;
+      setView('result');
+      state.elapsedSeconds = state.totalSeconds;
+      generateProof(actualMinutes, early);
+      addMessage('bot', `完成了。${actualMinutes} 分钟已经被认真地留下，我给你写好了这张时间证明。`);
+    }
+
+    function drawProofBase(c, style){
+      const w = proofCanvas.width, h = proofCanvas.height;
+      c.clearRect(0,0,w,h);
+      if(style === 'minimal'){
+        const g = c.createLinearGradient(0,0,w,h);
+        g.addColorStop(0,'#f7fcff'); g.addColorStop(1,'#dff3ff');
+        c.fillStyle = g; c.fillRect(0,0,w,h);
+        c.strokeStyle = 'rgba(45,116,168,.28)'; c.lineWidth = 3;
+        roundedRect(c,90,90,w-180,h-180,44); c.stroke();
+      }else if(style === 'dream'){
+        const g = c.createLinearGradient(0,0,w,h);
+        g.addColorStop(0,'#dff4ff'); g.addColorStop(.52,'#f7fbff'); g.addColorStop(1,'#e9e5ff');
+        c.fillStyle = g; c.fillRect(0,0,w,h);
+        for(let i=0;i<28;i++){
+          const x = (i*137)%w, y = (i*211)%h, r = 70 + (i%5)*26;
+          const glow = c.createRadialGradient(x,y,0,x,y,r);
+          glow.addColorStop(0, i%2 ? 'rgba(138,203,255,.40)' : 'rgba(205,190,255,.38)');
+          glow.addColorStop(1,'rgba(255,255,255,0)');
+          c.fillStyle = glow; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill();
+        }
+      }else if(style === 'study'){
+        c.fillStyle = '#f4fbff'; c.fillRect(0,0,w,h);
+        c.strokeStyle = 'rgba(74,144,195,.16)'; c.lineWidth = 2;
+        for(let y=120;y<h-120;y+=52){ c.beginPath(); c.moveTo(88,y); c.lineTo(w-88,y); c.stroke(); }
+        c.fillStyle = 'rgba(113,190,238,.16)';
+        roundedRect(c,88,88,w-176,176,34); c.fill();
+      }else{
+        c.fillStyle = '#fafdff'; c.fillRect(0,0,w,h);
+        const g = c.createRadialGradient(w*.22,h*.16,10,w*.22,h*.16,w*.75);
+        g.addColorStop(0,'rgba(183,226,255,.62)'); g.addColorStop(1,'rgba(255,255,255,0)');
+        c.fillStyle = g; c.fillRect(0,0,w,h);
+        c.fillStyle = 'rgba(255,255,255,.52)';
+        roundedRect(c,72,72,w-144,h-144,46); c.fill();
+        c.strokeStyle = 'rgba(73,139,190,.18)'; c.lineWidth = 2; c.stroke();
+      }
+    }
+
+    function drawMiniScene(c, x, y, w, h, sceneKey){
+      c.save();
+      roundedRect(c,x,y,w,h,34); c.clip();
+      drawBackground(c,w,h,sceneKey);
+      c.translate(x,y);
+      if(sceneKey === 'sakura') drawSakura(c,w,h,1);
+      if(sceneKey === 'stars') drawStars(c,w,h,1);
+      if(sceneKey === 'frost') drawFrost(c,w,h,1);
+      if(sceneKey === 'neon') drawNeon(c,w,h,1);
+      c.restore();
+      c.save();
+      roundedRect(c,x,y,w,h,34);
+      c.strokeStyle = 'rgba(54,122,174,.20)'; c.lineWidth = 2; c.stroke();
+      c.restore();
+    }
+
+    function generateProof(minutes, early){
+      const c = proofCtx;
+      const w = proofCanvas.width, h = proofCanvas.height;
+      const style = state.proofStyle;
+      const scene = SCENES[state.scene];
+      drawProofBase(c, style);
+
+      if(style === 'journal'){
+        c.fillStyle = 'rgba(255,255,255,.78)'; roundedRect(c,116,118,w-232,h-236,42); c.fill();
+        drawMiniScene(c,168,184,w-336,430,state.scene);
+        c.fillStyle = 'rgba(115,190,236,.18)'; roundedRect(c,154,664,260,62,31); c.fill();
+        setCanvasFont(c,32,'800'); c.fillStyle = '#3b779f'; c.fillText(PROOFS[style].stamp,180,706);
+        setCanvasFont(c,44,'800'); c.fillStyle = '#12395a'; c.fillText('时间存在证明',154,805);
+        setCanvasFont(c,30,'700'); c.fillStyle = '#4f7b9a'; c.fillText(`${scene.name} · ${PROOFS[style].label}`,154,858);
+        const titleSize = fitText(c, scene.proofTitle, 760, 72, '900');
+        setCanvasFont(c,titleSize,'900'); c.fillStyle = '#102f4b'; c.fillText(scene.proofTitle,154,975);
+        setCanvasFont(c,32,'700'); c.fillStyle = '#547f9d'; c.fillText(`目标：${state.goal}`,154,1055);
+        c.fillText(`时长：${minutes} 分钟`,154,1112);
+        c.fillText(`时间：${nowText()}`,154,1169);
+        setCanvasFont(c,28,'600'); c.fillStyle = '#6d90aa'; c.fillText(early ? '提前结束，也是一段被认真留下的时间。' : scene.quote,154,1260);
+      }
+
+      if(style === 'minimal'){
+        setCanvasFont(c,34,'800'); c.fillStyle = '#2e6f9d'; c.fillText('FOCUS PROOF',118,166);
+        setCanvasFont(c,28,'700'); c.fillStyle = '#7a9ab2'; c.fillText(nowText(),118,218);
+        const titleSize = fitText(c, scene.proofTitle, 820, 92, '900');
+        setCanvasFont(c,titleSize,'900'); c.fillStyle = '#102f4b'; c.fillText(scene.proofTitle,118,408);
+        setCanvasFont(c,34,'700'); c.fillStyle = '#466f8c'; c.fillText(scene.name,118,478);
+        c.strokeStyle = 'rgba(58,132,187,.32)'; c.lineWidth = 3; c.beginPath(); c.moveTo(118,544); c.lineTo(w-118,544); c.stroke();
+        setCanvasFont(c,140,'900'); c.fillStyle = '#1d638f'; c.fillText(String(minutes),118,760);
+        setCanvasFont(c,38,'800'); c.fillStyle = '#5a83a0'; c.fillText('MINUTES OF FOCUS',118,820);
+        setCanvasFont(c,32,'700'); c.fillText(`目标 / ${state.goal}`,118,940);
+        c.fillText(`证明 / ${PROOFS[style].label}`,118,1000);
+        setCanvasFont(c,30,'600'); c.fillStyle = '#6d90aa'; c.fillText(early ? '这一程已经收束，时间仍然有效。' : scene.quote,118,1170);
+      }
+
+      if(style === 'dream'){
+        drawMiniScene(c,126,150,w-252,520,state.scene);
+        c.fillStyle = 'rgba(255,255,255,.60)'; roundedRect(c,126,728,w-252,510,42); c.fill();
+        setCanvasFont(c,28,'800'); c.fillStyle = '#7f93bb'; c.fillText(PROOFS[style].stamp,164,790);
+        const titleSize = fitText(c, scene.proofTitle, 760, 78, '900');
+        setCanvasFont(c,titleSize,'900'); c.fillStyle = '#163b5c'; c.fillText(scene.proofTitle,164,910);
+        setCanvasFont(c,34,'800'); c.fillStyle = '#4078a0'; c.fillText(`${minutes} 分钟`,164,1000);
+        setCanvasFont(c,30,'700'); c.fillStyle = '#5d7fa0'; c.fillText(`在 ${scene.name} 里完成：${state.goal}`,164,1072);
+        c.fillText(nowText(),164,1132);
+        setCanvasFont(c,28,'600'); c.fillStyle = '#6f86a8'; c.fillText(early ? '梦可以短一些，但你已经抵达过。' : scene.quote,164,1210);
+      }
+
+      if(style === 'study'){
+        setCanvasFont(c,42,'900'); c.fillStyle = '#12395a'; c.fillText('今日专注打卡',132,180);
+        setCanvasFont(c,28,'800'); c.fillStyle = '#497c9f'; c.fillText(nowText(),132,230);
+        c.fillStyle = '#fff'; roundedRect(c,132,328,w-264,236,34); c.fill();
+        setCanvasFont(c,118,'900'); c.fillStyle = '#1e6b9d'; c.fillText(String(minutes),176,486);
+        setCanvasFont(c,35,'900'); c.fillStyle = '#527b99'; c.fillText('分钟',176 + c.measureText(String(minutes)).width + 24,480);
+        c.fillStyle = 'rgba(104,185,235,.22)'; roundedRect(c,132,640,w-264,112,28); c.fill();
+        setCanvasFont(c,32,'800'); c.fillStyle = '#1b557c'; c.fillText(`✓ ${state.goal}`,168,708);
+        setCanvasFont(c,32,'800'); c.fillStyle = '#1b557c'; c.fillText(`✓ ${scene.name}`,168,820);
+        setCanvasFont(c,32,'800'); c.fillStyle = '#1b557c'; c.fillText(`✓ ${PROOFS[style].label}`,168,900);
+        c.strokeStyle = '#2f83bd'; c.lineWidth = 5;
+        roundedRect(c,132,1000,w-264,164,34); c.stroke();
+        setCanvasFont(c,30,'700'); c.fillStyle = '#527b99'; c.fillText(early ? '提前完成记录' : '完成记录有效',168,1064);
+        setCanvasFont(c,36,'900'); c.fillStyle = '#12395a'; c.fillText(scene.proofTitle,168,1122);
+        setCanvasFont(c,26,'600'); c.fillStyle = '#6d90aa'; c.fillText(scene.quote,168,1240);
+      }
+
+      state.proofReady = true;
+      state.proofDataUrl = proofCanvas.toDataURL('image/png');
+    }
+
+    function downloadProof(){
+      if(!state.proofReady){
+        addMessage('bot','现在还没有完成的时间证明。先开始一程专注，结束后就可以保存。');
+        companionPanel.classList.add('is-open');
+        return;
+      }
+      const link = document.createElement('a');
+      link.download = `时间存在证明-${SCENES[state.scene].name}-${Date.now()}.png`;
+      link.href = state.proofDataUrl || proofCanvas.toDataURL('image/png');
+      link.click();
+    }
+
+    sceneOptions.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-scene]');
+      if(!btn || btn.disabled) return;
+      state.scene = btn.dataset.scene;
+      sceneOptions.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected', b===btn));
+      updatePreview();
+      drawScene(getProgress());
+    });
+
+    proofOptions.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-style]');
+      if(!btn || btn.disabled) return;
+      state.proofStyle = btn.dataset.style;
+      proofOptions.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected', b===btn));
+      updatePreview();
+    });
+
+    durationOptions.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-minutes]');
+      if(!btn || btn.disabled) return;
+      state.selectedDuration = btn.dataset.minutes;
+      durationOptions.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected', b===btn));
+      customTimeBox.classList.toggle('is-open', state.selectedDuration === 'custom');
+      if(state.selectedDuration === 'custom'){
+        state.durationMinutes = clamp(Number(customMinutes.value) || 30, 1, 180);
+      }else{
+        state.durationMinutes = Number(state.selectedDuration);
+      }
+      updatePreview();
+    });
+
+    customMinutes.addEventListener('input', ()=>{
+      if(state.selectedDuration !== 'custom') return;
+      state.durationMinutes = clamp(Number(customMinutes.value) || 1, 1, 180);
+      updatePreview();
+    });
+
+    [startBtn,startBtnDock].forEach(btn=>btn.addEventListener('click', startFocus));
+    pauseBtn.addEventListener('click', pauseOrResume);
+    finishEarlyBtn.addEventListener('click', ()=>completeFocus(true));
+    downloadBtn.addEventListener('click', downloadProof);
+    saveProofTop.addEventListener('click', downloadProof);
+    restBtn.addEventListener('click', ()=>{
+      state.durationMinutes = 5;
+      state.selectedDuration = '5';
+      durationOptions.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected', b.dataset.minutes === '5'));
+      customTimeBox.classList.remove('is-open');
+      setView('setup');
+      updatePreview();
+      dockStatus.textContent = '休息也会被温柔记录';
+    });
+    againBtn.addEventListener('click', ()=>{
+      setView('setup');
+      state.elapsedSeconds = 0;
+      state.proofReady = false;
+      dockStatus.textContent = '准备开始';
+      updatePreview();
+    });
+
+    [chatToggle, openCompanionTop].forEach(btn=>btn.addEventListener('click', ()=>companionPanel.classList.toggle('is-open')));
+    closeCompanion.addEventListener('click', ()=>companionPanel.classList.remove('is-open'));
+    sendMessage.addEventListener('click', sendCompanion);
+    companionInput.addEventListener('keydown', e=>{ if(e.key === 'Enter') sendCompanion(); });
+
+    window.addEventListener('resize', resizeCanvas);
+    updatePreview();
+    resizeCanvas();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
